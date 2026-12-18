@@ -1,4 +1,0 @@
-gradio
-groq
-pypdf
-python-dotenv
