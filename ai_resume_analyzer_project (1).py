@@ -33,36 +33,39 @@ JOB_ROLES = [
 
 def read_resume(file_path):
     reader = PdfReader(file_path)
-    resume_text = ""
+    text = ""
 
     for page in reader.pages:
-        resume_text += page.extract_text() or ""
+        text += page.extract_text() or ""
 
-    if not resume_text.strip():
+    if not text.strip():
         raise ValueError(
-            "Could not extract text. Please upload a text-based PDF."
+            "No readable text found. Please upload a text-based PDF."
         )
 
-    return resume_text
+    return text
 
 
 def analyze_resume(pdf, mode, selected_job):
 
     if pdf is None:
-        return ("Please upload a PDF resume.",) + ("",) * 8 + (
-            gr.update(visible=True),
+        return (
+            *["Please upload your PDF resume."] + [""] * 6,
+            gr.update(visible=True)
         )
 
     if mode == "I have a job in mind" and not selected_job:
-        return ("Please select or type a job role.",) + ("",) * 8 + (
-            gr.update(visible=True),
+        return (
+            *["Please select or type a job role."] + [""] * 6,
+            gr.update(visible=True)
         )
 
     api_key = os.getenv("GROQ_API_KEY")
 
     if not api_key:
-        return ("GROQ_API_KEY is missing. Please configure it in your hosting environment.",) + ("",) * 8 + (
-            gr.update(visible=True),
+        return (
+            *["GROQ_API_KEY is missing. Configure it in Render Environment Variables."] + [""] * 6,
+            gr.update(visible=True)
         )
 
     try:
@@ -72,78 +75,96 @@ def analyze_resume(pdf, mode, selected_job):
 
         if mode == "I have a job in mind":
             job_instruction = f"""
-            The candidate wants this job:
+            Analyze the resume for this selected job:
             {selected_job}
-
-            Analyze the resume for this specific role.
             """
         else:
             job_instruction = """
-            The candidate does not know which job to choose.
-
-            Discover suitable job roles based on their actual
-            education, skills and projects.
-            Recommend the most suitable roles.
+            The candidate wants to discover suitable careers.
+            Identify the most suitable jobs using their education,
+            skills and projects.
             """
 
         prompt = f"""
 You are an expert AI Resume Analyzer.
 
-Analyze the uploaded resume carefully.
+Analyze the resume carefully.
 
 {job_instruction}
 
-Keep the answers SHORT, SIMPLE and EASY TO UNDERSTAND.
-
-Do not invent qualifications, skills or experience.
-Give realistic recommendations.
-
-Return the report using EXACTLY these markers:
+IMPORTANT:
+- Use simple English.
+- Keep answers short and useful.
+- Do not invent skills or experience.
+- Give realistic recommendations.
+- Use bullet points.
+- Follow the exact section markers below.
 
 [[SECTION_1]]
-Candidate Profile
-Give a short candidate summary and education details.
+
+# 1. Candidate Profile
+
+Give a short candidate summary.
+Mention educational qualification and experience.
 
 [[SECTION_2]]
-Technical and Soft Skills
-List the technical skills and soft skills found in the resume.
+
+# 2. Technical and Soft Skills
+
+List technical skills and soft skills separately.
+Mention only skills supported by the resume.
 
 [[SECTION_3]]
-Projects Analysis
+
+# 3. Projects Analysis
+
 Analyze up to 3 projects.
-Mention project name, technologies and a short observation.
+For each project mention:
+- Project name
+- Technologies used
+- Short evaluation
 
 [[SECTION_4]]
-Job Match Analysis
-Explain the job match.
-Mention matching skills, missing skills and an estimated
-match percentage out of 100.
-If in discovery mode, explain the candidate's overall career fit.
+
+# 4. Job Match Analysis
+
+Explain how well the candidate matches the selected role.
+Mention matching skills and skills to develop.
+Give an estimated match percentage.
+
+If discovery mode is selected, explain the candidate's
+general career suitability.
 
 [[SECTION_5]]
-Suggested Job Recommendations
+
+# 5. Suggested Job Recommendations
+
 Suggest 3 suitable job roles.
-Give one short reason for each recommendation.
+Give a short reason for each role.
 
 [[SECTION_6]]
-Strengths
-List 5 important strengths.
 
-[[SECTION_7]]
-Missing Skills
-List up to 5 useful skills that the candidate could develop.
-Do not claim these are missing if the resume already shows them.
+# 6. Strengths and Improvements
 
-[[SECTION_8]]
-Improvement Suggestions
+## Strengths
+Give 5 important strengths.
+
+## Missing Skills
+Suggest up to 5 useful skills to develop.
+Do not list a skill as missing if the resume shows it.
+
+## Improvement Suggestions
 Give 4 practical suggestions.
 
-[[SECTION_9]]
-Learning Roadmap
-Give 4 simple steps in learning order.
-Mention up to 5 important topics to learn.
+[[SECTION_7]]
 
-RESUME CONTENT:
+# 7. Learning Roadmap
+
+Give 4 practical learning steps in order.
+Include important topics and practical activities.
+
+RESUME:
+
 {resume_text}
 """
 
@@ -152,7 +173,10 @@ RESUME CONTENT:
             messages=[
                 {
                     "role": "system",
-                    "content": "You are a professional AI Resume Analyzer. Be accurate and concise."
+                    "content": (
+                        "You are a professional resume analyzer. "
+                        "Provide accurate, concise and helpful analysis."
+                    )
                 },
                 {
                     "role": "user",
@@ -163,36 +187,37 @@ RESUME CONTENT:
             max_tokens=3500
         )
 
-        report = response.choices[0].message.content
+        report = response.choices[0].message.content or ""
 
         sections = re.split(
             r"\[\[SECTION_(\d+)\]\]",
             report
         )
 
-        results = [""] * 9
+        results = [""] * 7
 
         for i in range(1, len(sections), 2):
             section_number = int(sections[i])
-            content = sections[i + 1].strip()
 
-            if 1 <= section_number <= 9:
-                results[section_number - 1] = content
+            if 1 <= section_number <= 7:
+                results[section_number - 1] = sections[i + 1].strip()
 
         if not any(results):
             results[0] = report
 
-        return tuple(results) + (gr.update(visible=True),)
+        return (*results, gr.update(visible=True))
 
     except Exception as e:
-        return (f"Analysis failed: {str(e)}",) + ("",) * 8 + (
-            gr.update(visible=True),
+        return (
+            *[f"Analysis failed: {str(e)}"] + [""] * 6,
+            gr.update(visible=True)
         )
 
 
 def change_mode(mode):
-    enabled = mode == "I have a job in mind"
-    return gr.update(interactive=enabled)
+    return gr.update(
+        interactive=(mode == "I have a job in mind")
+    )
 
 
 def clear_all():
@@ -200,8 +225,7 @@ def clear_all():
         None,
         "I have a job in mind",
         None,
-        "",
-        *[""] * 9,
+        *[""] * 7,
         gr.update(visible=False)
     )
 
@@ -219,45 +243,46 @@ with gr.Blocks(
     Upload your resume and discover your career opportunities.
     """)
 
-    with gr.Group():
-        resume_file = gr.File(
-            label="Upload Your Resume (PDF)",
-            file_types=[".pdf"],
-            type="filepath"
+    gr.Markdown("### Upload Your Resume")
+
+    resume_file = gr.File(
+        label="Choose PDF Resume",
+        file_types=[".pdf"],
+        type="filepath"
+    )
+
+    mode = gr.Radio(
+        choices=[
+            "I have a job in mind",
+            "Discover jobs for me"
+        ],
+        value="I have a job in mind",
+        label="Choose Your Career Preference"
+    )
+
+    job_dropdown = gr.Dropdown(
+        choices=JOB_ROLES,
+        label="Select or type your desired job",
+        allow_custom_value=True,
+        interactive=True
+    )
+
+    mode.change(
+        fn=change_mode,
+        inputs=mode,
+        outputs=job_dropdown
+    )
+
+    with gr.Row():
+        analyze_button = gr.Button(
+            "Analyze Resume",
+            variant="primary"
         )
 
-        mode = gr.Radio(
-            choices=[
-                "I have a job in mind",
-                "Discover jobs for me"
-            ],
-            value="I have a job in mind",
-            label="What would you like to do?"
+        clear_button = gr.Button(
+            "Clear All",
+            variant="secondary"
         )
-
-        job_dropdown = gr.Dropdown(
-            choices=JOB_ROLES,
-            label="Choose or type your desired job role",
-            allow_custom_value=True,
-            interactive=True
-        )
-
-        mode.change(
-            fn=change_mode,
-            inputs=mode,
-            outputs=job_dropdown
-        )
-
-        with gr.Row():
-            analyze_button = gr.Button(
-                "Analyze Resume",
-                variant="primary"
-            )
-
-            clear_button = gr.Button(
-                "Clear All",
-                variant="secondary"
-            )
 
     with gr.Group(visible=False) as results_group:
 
@@ -279,18 +304,7 @@ with gr.Blocks(
             recommendations_output = gr.Markdown()
 
         with gr.Accordion("6. Strengths and Improvements"):
-
-            with gr.Row():
-                with gr.Column():
-                    gr.Markdown("### Strengths")
-                    strengths_output = gr.Markdown()
-
-                with gr.Column():
-                    gr.Markdown("### Missing Skills")
-                    missing_output = gr.Markdown()
-
-            gr.Markdown("### Improvement Suggestions")
-            improvements_output = gr.Markdown()
+            section_six_output = gr.Markdown()
 
         with gr.Accordion("7. Learning Roadmap"):
             roadmap_output = gr.Markdown()
@@ -301,9 +315,7 @@ with gr.Blocks(
         projects_output,
         match_output,
         recommendations_output,
-        strengths_output,
-        missing_output,
-        improvements_output,
+        section_six_output,
         roadmap_output
     ]
 
@@ -324,7 +336,6 @@ with gr.Blocks(
             resume_file,
             mode,
             job_dropdown,
-            gr.State(),
             *result_outputs,
             results_group
         ]
@@ -332,6 +343,7 @@ with gr.Blocks(
 
 
 if __name__ == "__main__":
+
     port = int(os.environ.get("PORT", 7860))
 
     app.queue().launch(
