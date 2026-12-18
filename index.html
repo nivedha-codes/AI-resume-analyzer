@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Resume Analyzer</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <h1>AI Resume Analyzer</h1>
+    <p>Upload your resume and get a clear report with job matches and a learning plan.</p>
+  </header>
+
+  <section class="card">
+    <label class="field">
+      <span>Groq API key</span>
+      <input type="password" id="apiKey" placeholder="gsk_..." autocomplete="off">
+      <small>Saved only in this browser. Never share a page with your key inside it.</small>
+    </label>
+
+    <label class="field">
+      <span>PDF resume</span>
+      <input type="file" id="resumeFile" accept=".pdf,application/pdf">
+    </label>
+
+    <fieldset class="field">
+      <legend>Career preference</legend>
+      <label class="radio"><input type="radio" name="mode" value="job" checked> I have a job in mind</label>
+      <label class="radio"><input type="radio" name="mode" value="discover"> Discover jobs for me</label>
+    </fieldset>
+
+    <label class="field" id="jobField">
+      <span>Desired job (select or type)</span>
+      <input type="text" id="jobInput" list="jobList" placeholder="e.g. Python Developer">
+      <datalist id="jobList"></datalist>
+    </label>
+
+    <div class="actions">
+      <button id="analyzeBtn" class="primary">Analyze resume</button>
+      <button id="clearBtn" class="secondary">Clear all</button>
+    </div>
+    <p id="status" role="status"></p>
+  </section>
+
+  <section id="results" hidden>
+    <h2>Your resume analysis report</h2>
+    <div id="sections"></div>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.6/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.6/purify.min.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
